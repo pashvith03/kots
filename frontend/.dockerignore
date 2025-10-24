@@ -1,0 +1,10 @@
+node_modules/
+npm-debug.log
+.angular/
+dist/
+.env
+.DS_Store
+*.log
+coverage/
+.vscode/
+.idea/

@@ -1,0 +1,240 @@
+<div class="dashboard-container">
+  <nav class="navbar">
+    <div class="navbar-brand">
+      <h1>Resident Dashboard</h1>
+    </div>
+    <button class="btn btn-logout" (click)="logout()">Logout</button>
+  </nav>
+
+  <div class="dashboard-content">
+    <!-- Towers View -->
+    @if (!selectedTower) {
+      <div class="section">
+        <h2>Available Towers</h2>
+        <div class="cards-grid">
+          @for (tower of towers; track tower.id) {
+            <div class="card tower-card" (click)="selectTower(tower)">
+              <div class="card-header">
+                <h3>{{ tower.name }}</h3>
+              </div>
+              <div class="card-body">
+                <div class="info-row">
+                  <span class="label">Floors:</span>
+                  <span class="value">{{ tower.floors }}</span>
+                </div>
+                <div class="info-row">
+                  <span class="label">Flats per Floor:</span>
+                  <span class="value">{{ tower.flats_per_floor }}</span>
+                </div>
+                <div class="info-row">
+                  <span class="label">Address:</span>
+                  <span class="value">{{ tower.address }}</span>
+                </div>
+              </div>
+              <div class="card-footer">
+                <span class="link-text">Click to view units →</span>
+              </div>
+            </div>
+          } @empty {
+            <p class="empty-state">No towers available.</p>
+          }
+        </div>
+      </div>
+
+      <!-- My Bookings Section -->
+      <div class="section">
+        <h2>My Bookings</h2>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Resource</th>
+                <th>Start Date</th>
+                <th>End Date</th>
+                <th>Status</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (booking of myBookings; track booking.id) {
+                <tr>
+                  <td>{{ getBookingResourceName(booking) }}</td>
+                  <td>{{ booking.start_date | date:'short' }}</td>
+                  <td>{{ booking.end_date | date:'short' }}</td>
+                  <td>
+                    <span class="status-badge" [ngClass]="getStatusClass(booking.status)">
+                      {{ booking.status }}
+                    </span>
+                  </td>
+                  <td>{{ booking.notes || '-' }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" class="text-center">No bookings found.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
+
+    <!-- Units View (when tower is selected) -->
+    @if (selectedTower && !selectedFlat) {
+      <div class="section">
+        <div class="breadcrumb">
+          <button class="btn-link" (click)="backToTowers()">← Back to Towers</button>
+        </div>
+        <h2>Units in {{ selectedTower.name }}</h2>
+        <div class="cards-grid">
+          @for (flat of towerFlats; track flat.id) {
+            <div class="card unit-card" (click)="selectFlat(flat)">
+              <div class="card-header">
+                <h3>Unit {{ flat.number }}</h3>
+                <span class="status-badge" [class.available]="flat.status === 'available'">
+                  {{ flat.status }}
+                </span>
+              </div>
+              <div class="card-body">
+                <div class="info-row">
+                  <span class="label">Floor:</span>
+                  <span class="value">{{ flat.floor }}</span>
+                </div>
+                <div class="info-row">
+                  <span class="label">Type:</span>
+                  <span class="value">{{ flat.type }}</span>
+                </div>
+                <div class="info-row">
+                  <span class="label">Area:</span>
+                  <span class="value">{{ flat.area }} sq ft</span>
+                </div>
+                <div class="info-row">
+                  <span class="label">Rent:</span>
+                  <span class="value">${{ flat.rent }}/month</span>
+                </div>
+                @if (flat.description) {
+                  <p class="description">{{ flat.description }}</p>
+                }
+              </div>
+              <div class="card-footer">
+                <button class="btn btn-primary" (click)="openBookingModal('flat', flat.id!); $event.stopPropagation()">
+                  Book Unit
+                </button>
+              </div>
+            </div>
+          } @empty {
+            <p class="empty-state">No units found in this tower.</p>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- Amenities View (when flat is selected) -->
+    @if (selectedFlat) {
+      <div class="section">
+        <div class="breadcrumb">
+          <button class="btn-link" (click)="backToTowers()">← Back to Towers</button>
+          <span class="separator">/</span>
+          <button class="btn-link" (click)="backToFlats()">{{ selectedTower?.name }}</button>
+          <span class="separator">/</span>
+          <span>Unit {{ selectedFlat.number }}</span>
+        </div>
+        
+        <div class="selected-unit-info">
+          <h2>Unit {{ selectedFlat.number }} - {{ selectedTower?.name }}</h2>
+          <div class="unit-details">
+            <span>{{ selectedFlat.type }} | {{ selectedFlat.area }} sq ft | ${{ selectedFlat.rent }}/month</span>
+          </div>
+        </div>
+
+        <h3>Available Amenities</h3>
+        <div class="cards-grid">
+          @for (amenity of flatAmenities; track amenity.id) {
+            <div class="card amenity-card">
+              <div class="card-header">
+                <h3>{{ amenity.name }}</h3>
+                <span class="status-badge" [class.available]="amenity.is_available">
+                  {{ amenity.is_available ? 'Available' : 'Unavailable' }}
+                </span>
+              </div>
+              <div class="card-body">
+                <div class="info-row">
+                  <span class="label">Type:</span>
+                  <span class="value">{{ amenity.type }}</span>
+                </div>
+                <div class="info-row">
+                  <span class="label">Capacity:</span>
+                  <span class="value">{{ amenity.capacity }} people</span>
+                </div>
+                @if (amenity.location) {
+                  <div class="info-row">
+                    <span class="label">Location:</span>
+                    <span class="value">{{ amenity.location }}</span>
+                  </div>
+                }
+                @if (amenity.description) {
+                  <p class="description">{{ amenity.description }}</p>
+                }
+              </div>
+              @if (amenity.is_available) {
+                <div class="card-footer">
+                  <button class="btn btn-primary" (click)="openBookingModal('amenity', amenity.id!)">
+                    Book Amenity
+                  </button>
+                </div>
+              }
+            </div>
+          } @empty {
+            <p class="empty-state">No amenities available.</p>
+          }
+        </div>
+      </div>
+    }
+  </div>
+</div>
+
+<!-- Booking Modal -->
+@if (showBookingModal) {
+  <div class="modal-overlay" (click)="closeBookingModal()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>Book {{ bookingType === 'flat' ? 'Unit' : 'Amenity' }}</h3>
+        <button class="close-btn" (click)="closeBookingModal()">&times;</button>
+      </div>
+      <form [formGroup]="bookingForm" (ngSubmit)="submitBooking()">
+        <div class="form-group">
+          <label>Start Date & Time</label>
+          <input 
+            type="datetime-local" 
+            formControlName="start_date" 
+            class="form-control"
+          />
+        </div>
+        <div class="form-group">
+          <label>End Date & Time</label>
+          <input 
+            type="datetime-local" 
+            formControlName="end_date" 
+            class="form-control"
+          />
+        </div>
+        <div class="form-group">
+          <label>Notes (Optional)</label>
+          <textarea 
+            formControlName="notes" 
+            class="form-control" 
+            rows="3"
+            placeholder="Any special requirements or notes..."
+          ></textarea>
+        </div>
+        <div class="info-message">
+          <p>Your booking request will be sent to the dealer for approval. You'll be notified once it's reviewed.</p>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" (click)="closeBookingModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary" [disabled]="bookingForm.invalid">Submit Request</button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
