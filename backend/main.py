@@ -9,7 +9,9 @@ import jwt
 app = Flask(__name__)
 app.config.from_object(DatabaseConfig)
 db.init_app(app)
-CORS(app)
+
+
+CORS(app, resources={r"/*": {"origins": "*"}}, supports_credentials=True)
 
 SECRET_KEY = app.config['SECRET_KEY']
 
@@ -18,31 +20,68 @@ def home():
     return jsonify({'message': 'API is running successfully!'})
 
 # ---------------- USER ROUTES ----------------
-@app.route("/register", methods=['POST'])
+@app.route("/register", methods=['POST', 'OPTIONS'])
 def register_user():
-    data = request.get_json()
-    hashed_pw = hashpw(data['password'].encode('utf-8'), gensalt())
-    new_user = User(
-        email=data['email'],
-        password=hashed_pw.decode('utf-8'),
-        first_name=data['first_name'],
-        last_name=data['last_name'],
-        role=data.get('role', 'user'),
-        apartment_number=data.get('apartment_number'),
-        phone_number=data.get('phone_number')
-    )
-    db.session.add(new_user)
-    db.session.commit()
-    return jsonify({'message': 'User registered successfully!'}), 201
+    if request.method == 'OPTIONS':
+        return '', 200
+    
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({'message': 'Invalid JSON'}), 400
+        
+        required = ['email', 'password', 'first_name', 'last_name']
+        missing = [f for f in required if not data.get(f)]
+        if missing:
+            return jsonify({'message': f'Missing fields: {missing}'}), 400
+        
+        if User.query.filter_by(email=data['email']).first():
+            return jsonify({'message': 'Email already registered'}), 409
+        
+        hashed_pw = hashpw(data['password'].encode('utf-8'), gensalt())
+        new_user = User(
+            email=data['email'],
+            password=hashed_pw.decode('utf-8'),
+            first_name=data['first_name'],
+            last_name=data['last_name'],
+            role=data.get('role', 'user'),
+            apartment_number=data.get('apartment_number'),
+            phone_number=data.get('phone_number')
+        )
+        db.session.add(new_user)
+        db.session.commit()
+        return jsonify({'message': 'User registered successfully!', 'email': new_user.email}), 201
+    except Exception as e:
+        db.session.rollback()
+        print(f'[REGISTER ERROR] {str(e)}')
+        return jsonify({'message': f'Registration failed: {str(e)}'}), 500
 
-@app.route("/login", methods=['POST'])
+@app.route("/login", methods=['POST', 'OPTIONS'])
 def login_user():
-    data = request.get_json()
-    user = User.query.filter_by(email=data['email']).first()
-    if user and checkpw(data['password'].encode('utf-8'), user.password.encode('utf-8')):
+    if request.method == 'OPTIONS':
+        return '', 200
+    
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({'message': 'Invalid JSON'}), 400
+        
+        if not data.get('email') or not data.get('password'):
+            return jsonify({'message': 'Email and password required'}), 400
+        
+        user = User.query.filter_by(email=data['email']).first()
+        if not user:
+            return jsonify({'message': 'Invalid username or password!'}), 401
+        
+        password_hash = user.password.encode('utf-8') if isinstance(user.password, str) else user.password
+        if not checkpw(data['password'].encode('utf-8'), password_hash):
+            return jsonify({'message': 'Invalid username or password!'}), 401
+        
         token = jwt.encode({'email': user.email, 'role': user.role}, SECRET_KEY, algorithm='HS256')
         return jsonify({'message': 'Login successful!', 'jwt_token': token, 'role': user.role}), 200
-    return jsonify({'message': 'Invalid username or password!'}), 401
+    except Exception as e:
+        print(f'[LOGIN ERROR] {str(e)}')
+        return jsonify({'message': f'Login failed: {str(e)}'}), 500
 
 @app.route('/users', methods=['GET'])
 def get_users():
