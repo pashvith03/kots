@@ -15,6 +15,17 @@ CORS(app, resources={r"/*": {"origins": "*"}}, supports_credentials=True)
 
 SECRET_KEY = app.config['SECRET_KEY']
 
+# Helper: safe jwt encode that falls back to internal api if top-level encode missing
+def jwt_safe_encode(payload, key, algorithm='HS256'):
+    try:
+        return jwt.encode(payload, key, algorithm=algorithm)
+    except AttributeError:
+        # fallback: some jwt distributions expose encode under api_jwt
+        api = getattr(jwt, 'api_jwt', None)
+        if api and hasattr(api, 'encode'):
+            return api.encode(payload, key, algorithm=algorithm)
+        raise
+
 @app.route('/')
 def home():
     return jsonify({'message': 'API is running successfully!'})
@@ -76,8 +87,8 @@ def login_user():
         password_hash = user.password.encode('utf-8') if isinstance(user.password, str) else user.password
         if not checkpw(data['password'].encode('utf-8'), password_hash):
             return jsonify({'message': 'Invalid username or password!'}), 401
-        
-        token = jwt.encode({'email': user.email, 'role': user.role}, SECRET_KEY, algorithm='HS256')
+
+        token = jwt_safe_encode({'email': user.email, 'role': user.role}, SECRET_KEY, algorithm='HS256')
         return jsonify({'message': 'Login successful!', 'jwt_token': token, 'role': user.role}), 200
     except Exception as e:
         print(f'[LOGIN ERROR] {str(e)}')

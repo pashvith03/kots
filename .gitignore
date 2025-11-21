@@ -1,0 +1,6 @@
+# Ignore backend local environment file and common Python artifacts
+/backend/.env
+/backend/.env/
+/backend/myenv/
+__pycache__/
+*.py[cod]

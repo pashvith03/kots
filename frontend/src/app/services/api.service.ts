@@ -99,6 +99,8 @@ export class ApiService {
     return this.http.put(`${this.apiUrl}/bookings/${id}`, booking);
   }
 
+  
+
   checkBookingAvailability(resourceId: number, resourceType: string, startDate: string, endDate: string): Observable<any> {
     return this.http.post(`${this.apiUrl}/bookings/check-availability`, {
       resource_id: resourceId,
